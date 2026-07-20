@@ -71,7 +71,7 @@ input:focus-visible {
   isolation: isolate;
   background:
     linear-gradient(180deg, rgba(10, 6, 4, 0.28), rgba(10, 6, 4, 0.82)),
-    url("/game-salon-bg.jpg") center / cover fixed;
+    var(--game-salon-bg-image, url("/game-salon-bg.jpg")) center / cover fixed;
 }
 
 .game-root::before {
