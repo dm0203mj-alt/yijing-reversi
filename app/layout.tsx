@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import "./online.css";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase,
     title: "弈境·黑白｜高级智能黑白棋",
     description:
-      "东方雅奢风格的智能黑白棋。挑战三档 AI，或与朋友同屏对弈。",
+      "东方雅奢风格的高级智能黑白棋。挑战三档 AI、本地双人，或登录后与好友实时对弈。",
     applicationName: "弈境·黑白",
     icons: {
       icon: "/favicon.png",
@@ -34,13 +35,13 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       locale: "zh_CN",
       title: "弈境·黑白",
-      description: "高级智能黑白棋",
+      description: "支持智能 AI、好友约局与排位匹配的高级黑白棋",
       images: [{ url: "/og.png", width: 1536, height: 1024 }],
     },
     twitter: {
       card: "summary_large_image",
       title: "弈境·黑白",
-      description: "高级智能黑白棋",
+      description: "支持智能 AI、好友约局与排位匹配的高级黑白棋",
       images: ["/og.png"],
     },
   };

@@ -1,5 +1,5 @@
-import { ReversiGame } from "./ReversiGame";
+import { AppShell } from "./AppShell";
 
 export default function Home() {
-  return <ReversiGame />;
+  return <AppShell />;
 }

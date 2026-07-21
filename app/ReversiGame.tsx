@@ -6,13 +6,11 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react";
 import {
   applyMove,
   createInitialGameState,
   deserializeGameState,
-  getDiscAt,
   getFlips,
   getLegalMoves,
   getScore,
@@ -24,7 +22,6 @@ import {
 } from "../lib/reversi/engine";
 import {
   configureAudio,
-  installAudioLifecycle,
   playSound,
 } from "../lib/reversi/audio";
 import { findBestMove } from "../lib/reversi/ai";
@@ -48,6 +45,7 @@ import type {
   WorkerRequest,
   WorkerResponse,
 } from "../lib/reversi/types";
+import { GameView } from "./GameView";
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   easy: "入门",
@@ -152,7 +150,6 @@ export function ReversiGame() {
   const [replayStep, setReplayStep] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState(() => Date.now());
-  const [focusedCell, setFocusedCell] = useState(19);
 
   const profileRef = useRef(profile);
   const gameRef = useRef(game);
@@ -164,7 +161,6 @@ export function ReversiGame() {
   const completedGamesRef = useRef(new Set<string>());
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timeoutPendingRef = useRef(false);
-  const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const settingsDialogRef = useRef<HTMLElement | null>(null);
   const resultDialogRef = useRef<HTMLElement | null>(null);
 
@@ -472,7 +468,6 @@ export function ReversiGame() {
       setReplayStep(null);
       setShowResult(false);
       setStartedAt(Date.now());
-      setFocusedCell(19);
       timeoutPendingRef.current = false;
       showToast(nextSettings.mode === "ai" ? `新局开始 · 你执${PLAYER_LABELS[nextHuman]}` : "本地双人对局开始");
     },
@@ -579,7 +574,6 @@ export function ReversiGame() {
 
   /* eslint-disable react-hooks/set-state-in-effect -- hydrate persisted browser state after SSR */
   useEffect(() => {
-    const cleanupAudio = installAudioLifecycle();
     const loaded = loadProfile();
     profileRef.current = loaded;
     setProfile(loaded);
@@ -605,7 +599,6 @@ export function ReversiGame() {
     }
     setHydrated(true);
     return () => {
-      cleanupAudio();
       workerRef.current?.terminate();
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
@@ -733,31 +726,9 @@ export function ReversiGame() {
 
   const handleCell = useCallback(
     (index: number) => {
-      setFocusedCell(index);
       if (canPlay) commitMove(index, "human");
     },
     [canPlay, commitMove],
-  );
-
-  const handleBoardKey = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-      const row = Math.floor(index / 8);
-      const col = index % 8;
-      let target = index;
-      if (event.key === "ArrowUp") target = Math.max(0, row - 1) * 8 + col;
-      else if (event.key === "ArrowDown") target = Math.min(7, row + 1) * 8 + col;
-      else if (event.key === "ArrowLeft") target = row * 8 + Math.max(0, col - 1);
-      else if (event.key === "ArrowRight") target = row * 8 + Math.min(7, col + 1);
-      else if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        handleCell(index);
-        return;
-      } else return;
-      event.preventDefault();
-      setFocusedCell(target);
-      cellRefs.current[target]?.focus();
-    },
-    [handleCell],
   );
 
   const requestHint = useCallback(() => {
@@ -912,39 +883,15 @@ export function ReversiGame() {
             </div>
           </div>
 
-          <div className="board-frame">
-            <div className="board-grid" role="grid" aria-label="8 乘 8 黑白棋盘" data-testid="reversi-board">
-              {Array.from({ length: 64 }, (_, index) => {
-                const disc = getDiscAt(displayPosition, index);
-                const legal = replayStep === null && canPlay && legalMoves.includes(index);
-                const flips = legal ? getFlips(game, index).length : 0;
-                const notation = indexToNotation(index);
-                const ariaLabel = disc
-                  ? `${notation}，${PLAYER_LABELS[disc]}棋`
-                  : legal
-                    ? `${notation}，可落子，将翻转 ${flips} 枚棋子`
-                    : `${notation}，空位`;
-                return (
-                  <button
-                    key={index}
-                    ref={(node) => { cellRefs.current[index] = node; }}
-                    type="button"
-                    role="gridcell"
-                    tabIndex={focusedCell === index ? 0 : -1}
-                    className={`board-cell${legal ? " legal" : ""}${hint?.move === index && replayStep === null ? " hinted" : ""}${lastMove === index && replayStep === null ? " last-move" : ""}`}
-                    aria-label={ariaLabel}
-                    aria-disabled={!legal}
-                    data-testid={`board-cell-${index}`}
-                    onFocus={() => setFocusedCell(index)}
-                    onClick={() => handleCell(index)}
-                    onKeyDown={(event) => handleBoardKey(event, index)}
-                  >
-                    {disc && <span key={`${index}-${disc}`} className={`disc ${disc}`} aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <GameView
+            position={displayPosition}
+            legalMoves={replayStep === null && canPlay ? legalMoves : []}
+            onMove={handleCell}
+            flipCount={(index) => getFlips(game, index).length}
+            hintMove={replayStep === null ? hint?.move : null}
+            lastMove={replayStep === null ? lastMove : null}
+            disabled={!canPlay || replayStep !== null}
+          />
 
           <div className="turn-banner" role="status" aria-live="polite" data-testid="turn-status">
             {isThinking && <span className="thinking-dot" aria-hidden="true" />}

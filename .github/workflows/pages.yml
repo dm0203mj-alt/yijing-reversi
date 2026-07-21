@@ -29,9 +29,15 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: pnpm test:worker
+      - run: pnpm worker:check
       - run: pnpm run lint
       - name: Build static site
         run: pnpm run build:pages
+        env:
+          VITE_ONLINE_ENABLED: ${{ vars.VITE_ONLINE_ENABLED || 'false' }}
+          VITE_ONLINE_API_URL: ${{ vars.VITE_ONLINE_API_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
       - name: Verify static output
         shell: bash
         run: |

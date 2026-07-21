@@ -1,0 +1,81 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "yijing-reversi-online-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ENVIRONMENT": "development",
+    "APP_VERSION": "0.1.0",
+    "ALLOWED_ORIGIN": "http://localhost:3000",
+    "CLERK_ISSUER": "https://replace-me.clerk.accounts.dev",
+    "CLERK_AUDIENCE": "yijing-reversi-online",
+    "CLERK_PUBLISHABLE_KEY": "pk_test_replace_me"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "yijing-reversi-online-dev",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MATCHMAKER",
+        "class_name": "MatchmakerDO"
+      },
+      {
+        "name": "GAME_ROOM",
+        "class_name": "GameRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["MatchmakerDO", "GameRoomDO"]
+    }
+  ],
+  "env": {
+    "production": {
+      "name": "yijing-reversi-online",
+      "workers_dev": true,
+      "vars": {
+        "APP_ENVIRONMENT": "production",
+        "APP_VERSION": "0.1.0",
+        "ALLOWED_ORIGIN": "https://dm0203mj-alt.github.io",
+        "CLERK_ISSUER": "https://replace-me.clerk.accounts.dev",
+        "CLERK_AUDIENCE": "yijing-reversi-online",
+        "CLERK_PUBLISHABLE_KEY": "pk_live_replace_me"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "yijing-reversi-online",
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "MATCHMAKER",
+            "class_name": "MatchmakerDO"
+          },
+          {
+            "name": "GAME_ROOM",
+            "class_name": "GameRoomDO"
+          }
+        ]
+      },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1
+      }
+    }
+  }
+}

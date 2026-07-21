@@ -1,0 +1,23 @@
+{
+  "name": "@yijing-reversi/online-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@clerk/backend": "3.11.7"
+  },
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.jsonc",
+    "deploy": "wrangler deploy --config wrangler.jsonc --env production",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc --env production",
+    "test": "tsx --test test/**/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "pnpm run typecheck && wrangler deploy --config wrangler.jsonc --dry-run --env production"
+  },
+  "devDependencies": {
+    "tsx": "4.23.1",
+    "typescript": "5.9.3",
+    "wrangler": "4.92.0"
+  }
+}

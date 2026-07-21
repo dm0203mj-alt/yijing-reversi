@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { ReversiGame } from "../app/ReversiGame";
+import { AppShell } from "../app/AppShell";
 import "../app/globals.css";
+import "../app/online.css";
 
 const baseUrl = import.meta.env.BASE_URL.endsWith("/")
   ? import.meta.env.BASE_URL
@@ -14,4 +15,4 @@ document.documentElement.style.setProperty(
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 
-createRoot(root).render(<ReversiGame />);
+createRoot(root).render(<AppShell />);
