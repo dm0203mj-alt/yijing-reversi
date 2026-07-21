@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AuthModal } from "../app/AuthModal";
 import {
   Lobby,
+  routeLobbyAuthAttempt,
   type FriendProfile,
   type LobbyPlayer,
 } from "../app/Lobby";
@@ -32,6 +33,65 @@ test("anonymous lobby exposes login, registration and guest entry", () => {
   assert.match(html, />登录</);
   assert.match(html, /注册棋手/);
   assert.match(html, /游客体验单机棋局/);
+});
+
+test("unavailable authentication is visibly and accessibly explained", () => {
+  const html = renderToStaticMarkup(
+    <Lobby
+      viewer={{ status: "anonymous" }}
+      authAvailability={{
+        status: "misconfigured",
+        reason: "登录服务尚未完成配置，当前可继续体验单机棋局。",
+      }}
+      onAuthOpen={() => {
+        throw new Error("unavailable authentication must not be delegated");
+      }}
+    />,
+  );
+  assert.match(html, /data-auth-status="misconfigured"/);
+  assert.equal((html.match(/aria-disabled="true"/gu) ?? []).length, 3);
+  assert.match(html, /aria-describedby="[^"]+"/u);
+  assert.match(html, /role="status" aria-live="polite"/u);
+  assert.match(html, /登录服务尚未完成配置/);
+});
+
+test("auth click routing explains unavailable service and delegates ready service", () => {
+  let opened: "login" | "register" | null = null;
+  let feedback: string | null = null;
+  const handlers = {
+    open: (mode: "login" | "register") => {
+      opened = mode;
+    },
+    unavailable: (message: string) => {
+      feedback = message;
+    },
+  };
+
+  routeLobbyAuthAttempt(
+    { status: "disabled", reason: "在线账号功能正在灰度准备中。" },
+    "login",
+    handlers,
+  );
+  assert.equal(opened, null);
+  assert.match(feedback ?? "", /服务就绪后开放/);
+
+  feedback = null;
+  routeLobbyAuthAttempt({ status: "ready", reason: null }, "register", handlers);
+  assert.equal(opened, "register");
+  assert.equal(feedback, null);
+});
+
+test("ready authentication controls remain enabled for the Clerk path", () => {
+  const html = renderToStaticMarkup(
+    <Lobby
+      viewer={{ status: "anonymous" }}
+      authAvailability={{ status: "ready", reason: null }}
+      onAuthOpen={() => undefined}
+    />,
+  );
+  assert.match(html, /data-auth-status="ready"/);
+  assert.doesNotMatch(html, /aria-disabled="true"/);
+  assert.doesNotMatch(html, /online-auth-availability/);
 });
 
 test("authenticated lobby renders separate records and all time controls", () => {
@@ -107,5 +167,5 @@ test("online stylesheet includes dynamic viewport, safe area and reduced motion 
   assert.match(css, /safe-area-inset-bottom/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /\.online-friends-panel\.is-open/);
+  assert.match(css, /\.online-button\[aria-disabled="true"\]/u);
 });
-

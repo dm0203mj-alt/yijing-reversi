@@ -44,10 +44,15 @@ jobs:
       - run: pnpm worker:check
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    # Production credentials must never be exposed to a workflow dispatched
+    # from an arbitrary ref containing unreviewed deployment scripts.
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     environment: online-production
+    concurrency:
+      group: online-production
+      cancel-in-progress: false
     permissions:
       contents: read
     env:
@@ -71,23 +76,25 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Materialize public production bindings
-        run: node services/online-worker/scripts/configure-production.mjs
-      - name: Install Worker secrets
-        working-directory: services/online-worker
+      - name: Validate and materialize production configuration
         shell: bash
         run: |
-          printf '%s' "$TICKET_SIGNING_SECRET" | pnpm exec wrangler secret put TICKET_SIGNING_SECRET --env production
-          printf '%s' "$CLERK_SECRET_KEY" | pnpm exec wrangler secret put CLERK_SECRET_KEY --env production
-          printf '%s' "$CLERK_JWT_KEY" | pnpm exec wrangler secret put CLERK_JWT_KEY --env production
+          set -euo pipefail
+          node services/online-worker/scripts/configure-production.mjs \
+            --secrets-file "$RUNNER_TEMP/yijing-reversi-worker-secrets.json"
       - name: Apply D1 migrations
         working-directory: services/online-worker
         run: pnpm run db:migrate:production
-      - name: Deploy online Worker
+      - name: Deploy online Worker atomically with secrets
         working-directory: services/online-worker
-        run: pnpm run deploy
-      - name: Production health smoke test
         shell: bash
         run: |
-          test -n "$ONLINE_WORKER_URL"
-          curl --fail --retry 5 --retry-all-errors --max-time 15 "$ONLINE_WORKER_URL/health"
+          set -euo pipefail
+          pnpm exec wrangler deploy --config wrangler.jsonc --env production \
+            --secrets-file "$RUNNER_TEMP/yijing-reversi-worker-secrets.json" --strict
+      - name: Production health smoke test
+        run: node services/online-worker/scripts/check-production-health.mjs
+      - name: Remove temporary Worker secrets
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/yijing-reversi-worker-secrets.json"

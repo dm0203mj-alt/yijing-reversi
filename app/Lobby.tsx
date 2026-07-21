@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import type { OnlineRuntimeStatus } from "../lib/online/config";
 import { AuthModal, type AuthCredentials, type AuthMode } from "./AuthModal";
 
 export type LobbyMode = "ranked" | "casual";
@@ -14,6 +15,29 @@ export type LobbyPresence = "online" | "playing" | "offline";
 export type LobbySection = "play" | "friends";
 export type FriendPanelTab = "friends" | "requests" | "search";
 export type FriendRoomDurationMs = 15_000 | 30_000 | 60_000;
+
+export interface LobbyAuthAvailability {
+  status: OnlineRuntimeStatus;
+  reason: string | null;
+}
+
+/** @internal Shared by the click handler and its regression tests. */
+export function routeLobbyAuthAttempt(
+  availability: LobbyAuthAvailability,
+  mode: AuthMode,
+  handlers: {
+    open: (nextMode: AuthMode) => void;
+    unavailable: (message: string) => void;
+  },
+): void {
+  if (availability.status === "ready") {
+    handlers.open(mode);
+    return;
+  }
+  const reason =
+    availability.reason ?? "在线账号服务暂不可用，当前可继续体验单机棋局。";
+  handlers.unavailable(`${reason} 登录与注册将在服务就绪后开放。`);
+}
 
 export interface ModeStats {
   wins: number;
@@ -91,6 +115,7 @@ export interface LobbyProps {
   friendRoomDurationMs?: FriendRoomDurationMs;
   authBusy?: boolean;
   authError?: string | null;
+  authAvailability?: LobbyAuthAvailability;
   socialBusy?: boolean;
   notice?: string | null;
   className?: string;
@@ -219,10 +244,18 @@ function ProfileHero({ player, onLogout }: { player: LobbyPlayer; onLogout?: () 
   );
 }
 
-function AnonymousWelcome({ onLogin, onRegister, onGuest }: {
+function AnonymousWelcome({
+  onLogin,
+  onRegister,
+  onGuest,
+  authReady,
+  authDescriptionId,
+}: {
   onLogin: () => void;
   onRegister: () => void;
   onGuest?: () => void;
+  authReady: boolean;
+  authDescriptionId?: string;
 }) {
   return (
     <section className="online-welcome" aria-labelledby="online-welcome-title">
@@ -233,10 +266,22 @@ function AnonymousWelcome({ onLogin, onRegister, onGuest }: {
           与旗鼓相当的棋手实时对弈。每一场排位都记录成长，每一次休闲都保留从容。
         </p>
         <div className="online-welcome-actions">
-          <button className="online-button online-button-primary" type="button" onClick={onLogin}>
+          <button
+            className="online-button online-button-primary"
+            type="button"
+            aria-disabled={!authReady || undefined}
+            aria-describedby={!authReady ? authDescriptionId : undefined}
+            onClick={onLogin}
+          >
             登录
           </button>
-          <button className="online-button online-button-secondary" type="button" onClick={onRegister}>
+          <button
+            className="online-button online-button-secondary"
+            type="button"
+            aria-disabled={!authReady || undefined}
+            aria-describedby={!authReady ? authDescriptionId : undefined}
+            onClick={onRegister}
+          >
             注册棋手
           </button>
           <button className="online-text-button" type="button" onClick={onGuest}>
@@ -677,6 +722,7 @@ export function Lobby({
   friendRoomDurationMs,
   authBusy = false,
   authError,
+  authAvailability = { status: "ready", reason: null },
   socialBusy = false,
   notice,
   className,
@@ -706,10 +752,15 @@ export function Lobby({
   const [internalDuration, setInternalDuration] = useState<FriendRoomDurationMs>(30_000);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [authOpen, setAuthOpen] = useState(false);
+  const [authFeedback, setAuthFeedback] = useState<string | null>(null);
+  const authDescriptionId = useId();
   const section = activeSection ?? internalSection;
   const panelOpen = friendPanelOpen ?? internalPanelOpen;
   const roomDuration = friendRoomDurationMs ?? internalDuration;
   const authenticated = viewer.status === "authenticated";
+  const authReady = authAvailability.status === "ready";
+  const authUnavailableReason =
+    authAvailability.reason ?? "在线账号服务暂不可用，当前可继续体验单机棋局。";
 
   const setSection = (next: LobbySection) => {
     setInternalSection(next);
@@ -728,16 +779,25 @@ export function Lobby({
   };
 
   const openAuth = (mode: AuthMode) => {
-    if (onAuthOpen) {
-      onAuthOpen(mode);
-      return;
-    }
-    setAuthMode(mode);
-    setAuthOpen(true);
+    routeLobbyAuthAttempt(authAvailability, mode, {
+      open: (nextMode) => {
+        setAuthFeedback(null);
+        if (onAuthOpen) {
+          onAuthOpen(nextMode);
+          return;
+        }
+        setAuthMode(nextMode);
+        setAuthOpen(true);
+      },
+      unavailable: setAuthFeedback,
+    });
   };
 
   return (
-    <div className={`online-root${className ? ` ${className}` : ""}`}>
+    <div
+      className={`online-root${className ? ` ${className}` : ""}`}
+      data-auth-status={authAvailability.status}
+    >
       <div className="online-ambient" aria-hidden="true"><i /><i /><i /></div>
       <header className="online-header">
         <a className="online-brand" href="#online-main" aria-label="弈境黑白首页">
@@ -757,7 +817,15 @@ export function Lobby({
               </button>
             </>
           ) : (
-            <button className="online-button online-button-compact" type="button" onClick={() => openAuth("login")}>登录</button>
+            <button
+              className="online-button online-button-compact"
+              type="button"
+              aria-disabled={!authReady || undefined}
+              aria-describedby={!authReady ? authDescriptionId : undefined}
+              onClick={() => openAuth("login")}
+            >
+              登录
+            </button>
           )}
         </div>
       </header>
@@ -765,7 +833,13 @@ export function Lobby({
       <div className={`online-layout${authenticated ? " is-authenticated" : ""}`}>
         <main id="online-main" className="online-main" tabIndex={-1}>
           {!authenticated ? (
-            <AnonymousWelcome onLogin={() => openAuth("login")} onRegister={() => openAuth("register")} onGuest={onContinueAsGuest} />
+            <AnonymousWelcome
+              onLogin={() => openAuth("login")}
+              onRegister={() => openAuth("register")}
+              onGuest={onContinueAsGuest}
+              authReady={authReady}
+              authDescriptionId={!authReady ? authDescriptionId : undefined}
+            />
           ) : (
             <>
               <ProfileHero player={viewer.player} onLogout={onLogout} />
@@ -825,7 +899,16 @@ export function Lobby({
         </nav>
       ) : null}
 
-      {notice ? <div className="online-notice" role="status">{notice}</div> : null}
+      {!authenticated && !authReady ? (
+        <p
+          id={authDescriptionId}
+          className="online-notice online-auth-availability"
+          role="status"
+          aria-live="polite"
+        >
+          {authFeedback ?? authUnavailableReason}
+        </p>
+      ) : notice ? <div className="online-notice" role="status">{notice}</div> : null}
       {match.phase !== "idle" ? <MatchOverlay match={match} onCancel={onCancelMatch} onConfirm={onConfirmMatch} onDecline={onDeclineMatch} /> : null}
       <AuthModal
         open={authOpen}

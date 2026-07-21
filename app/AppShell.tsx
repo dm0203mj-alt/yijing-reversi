@@ -151,12 +151,11 @@ export function AppShell() {
     );
   }
 
-  if (!config.configured) {
+  if (config.status !== "ready") {
     return (
       <Lobby
         viewer={{ status: "anonymous" }}
-        notice={config.enabled ? "在线服务尚未完成配置，单机功能仍可正常使用。" : "在线功能正在灰度准备中，当前可体验完整单机模式。"}
-        onAuthOpen={() => undefined}
+        authAvailability={{ status: config.status, reason: config.reason }}
         onContinueAsGuest={() => setSurface("local")}
       />
     );

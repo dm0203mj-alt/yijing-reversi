@@ -278,9 +278,10 @@
   transition: transform 160ms ease, border-color 160ms ease, filter 160ms ease;
 }
 
-.online-button:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(240, 198, 106, 0.58); filter: brightness(1.08); }
-.online-button:active:not(:disabled) { transform: translateY(1px); }
-.online-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.online-button:hover:not(:disabled):not([aria-disabled="true"]) { transform: translateY(-1px); border-color: rgba(240, 198, 106, 0.58); filter: brightness(1.08); }
+.online-button:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px); }
+.online-button:disabled,
+.online-button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
 .online-button-primary {
   border-color: rgba(255, 216, 124, 0.66);

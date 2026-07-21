@@ -32,6 +32,12 @@ jobs:
       - run: pnpm test:worker
       - run: pnpm worker:check
       - run: pnpm run lint
+      - name: Validate online build configuration
+        run: pnpm run validate:online-env
+        env:
+          VITE_ONLINE_ENABLED: ${{ vars.VITE_ONLINE_ENABLED || 'false' }}
+          VITE_ONLINE_API_URL: ${{ vars.VITE_ONLINE_API_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
       - name: Build static site
         run: pnpm run build:pages
         env:
