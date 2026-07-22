@@ -23,6 +23,7 @@ function makeEnv(): Env {
     ALLOWED_ORIGIN,
     CLERK_ISSUER: ISSUER,
     CLERK_AUDIENCE: "yijing-reversi-online",
+    CLERK_INSTANCE_TYPE: "development",
     CLERK_PUBLISHABLE_KEY: "pk_test_example",
     CLERK_SECRET_KEY: "sk_test_example",
     CLERK_JWT_KEY: "test-public-key",

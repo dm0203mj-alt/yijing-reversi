@@ -34,3 +34,10 @@ test("production deployment validates, migrates, deploys once, then performs a s
   assert.ok(health < cleanup);
   assert.match(workflow.slice(cleanup), /if: always\(\)/u);
 });
+
+test("production deployment forwards the explicit Clerk instance mode with a strict default", () => {
+  assert.match(
+    workflow,
+    /CLERK_INSTANCE_TYPE: \$\{\{ vars\.CLERK_INSTANCE_TYPE \|\| 'production' \}\}/u,
+  );
+});

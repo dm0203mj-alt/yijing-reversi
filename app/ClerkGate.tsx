@@ -1,9 +1,28 @@
 "use client";
 
-import { ClerkProvider, useAuth, useClerk } from "@clerk/react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ClerkFailed,
+  ClerkLoaded,
+  ClerkProvider,
+  useAuth,
+  useClerk,
+} from "@clerk/react";
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { OnlineApiClient } from "../lib/online/api-client";
+import {
+  CLERK_LOAD_ERROR_REASON,
+  guardClerkInitialization,
+  type ClerkInitializationResult,
+} from "../lib/online/clerk-load";
 import type { OnlineRuntimeConfig } from "../lib/online/config";
 import { Lobby } from "./Lobby";
 
@@ -39,18 +58,127 @@ const clerkAppearance = {
   },
 } as const;
 
-export default function ClerkGate({ config, onOpenLocal, children }: ClerkGateProps) {
+interface LoadDeferred {
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: () => void;
+}
+
+function createLoadDeferred(): LoadDeferred {
+  let resolve!: () => void;
+  let rejectPromise!: (reason?: unknown) => void;
+  const promise = new Promise<void>((resolvePromise, reject) => {
+    resolve = resolvePromise;
+    rejectPromise = reject;
+  });
+  return {
+    promise,
+    resolve,
+    reject: () => rejectPromise(new Error("Clerk reported an initialization error")),
+  };
+}
+
+export function ClerkUnavailableLobby({
+  reason,
+  onOpenLocal,
+}: {
+  reason: string;
+  onOpenLocal: () => void;
+}) {
   return (
-    <ClerkProvider publishableKey={config.clerkPublishableKey} appearance={clerkAppearance}>
-      <ClerkSession config={config} onOpenLocal={onOpenLocal}>{children}</ClerkSession>
-    </ClerkProvider>
+    <Lobby
+      viewer={{ status: "anonymous" }}
+      authAvailability={{ status: "misconfigured", reason }}
+      onContinueAsGuest={onOpenLocal}
+    />
+  );
+}
+
+function ClerkStatusSignal({ notify }: { notify: () => void }) {
+  useEffect(() => notify(), [notify]);
+  return null;
+}
+
+class ClerkRenderBoundary extends Component<
+  { children: ReactNode; onOpenLocal: () => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidCatch(): void {
+    // Clerk errors can contain deployment details. The UI intentionally uses
+    // a fixed safe message and keeps the local game available.
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <ClerkUnavailableLobby
+          reason={CLERK_LOAD_ERROR_REASON}
+          onOpenLocal={this.props.onOpenLocal}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function ClerkGate({ config, onOpenLocal, children }: ClerkGateProps) {
+  const deferredRef = useRef<LoadDeferred | null>(null);
+  const [initialization, setInitialization] = useState<
+    { status: "loading" } | ClerkInitializationResult
+  >({ status: "loading" });
+  if (deferredRef.current == null) deferredRef.current = createLoadDeferred();
+
+  useEffect(() => {
+    let active = true;
+    const deferred = deferredRef.current!;
+    void guardClerkInitialization(() => deferred.promise).then((result) => {
+      if (active) setInitialization(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const markReady = useCallback(() => deferredRef.current?.resolve(), []);
+  const markFailed = useCallback(() => deferredRef.current?.reject(), []);
+
+  if (initialization.status === "failed") {
+    return (
+      <ClerkUnavailableLobby
+        reason={initialization.reason}
+        onOpenLocal={onOpenLocal}
+      />
+    );
+  }
+
+  return (
+    <ClerkRenderBoundary onOpenLocal={onOpenLocal}>
+      <ClerkProvider publishableKey={config.clerkPublishableKey} appearance={clerkAppearance}>
+        <ClerkLoaded><ClerkStatusSignal notify={markReady} /></ClerkLoaded>
+        <ClerkFailed><ClerkStatusSignal notify={markFailed} /></ClerkFailed>
+        <ClerkSession config={config} onOpenLocal={onOpenLocal}>{children}</ClerkSession>
+      </ClerkProvider>
+    </ClerkRenderBoundary>
   );
 }
 
 function ClerkSession({ config, onOpenLocal, children }: ClerkGateProps) {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const clerk = useClerk();
-  const getSessionToken = useCallback(() => getToken(), [getToken]);
+  const [authFailureReason, setAuthFailureReason] = useState<string | null>(null);
+  const getSessionToken = useCallback(async () => {
+    try {
+      return await getToken();
+    } catch {
+      return null;
+    }
+  }, [getToken]);
   const apiClient = useMemo(
     () => new OnlineApiClient({ baseUrl: config.apiUrl, getToken: getSessionToken }),
     [config.apiUrl, getSessionToken],
@@ -64,6 +192,24 @@ function ClerkSession({ config, onOpenLocal, children }: ClerkGateProps) {
       .catch(() => setHealth("offline"));
     return () => controller.abort();
   }, [config.apiUrl]);
+
+  const openAuth = useCallback(async (mode: "login" | "register") => {
+    try {
+      if (mode === "register") await clerk.openSignUp();
+      else await clerk.openSignIn();
+    } catch {
+      setAuthFailureReason(CLERK_LOAD_ERROR_REASON);
+    }
+  }, [clerk]);
+
+  if (authFailureReason) {
+    return (
+      <ClerkUnavailableLobby
+        reason={authFailureReason}
+        onOpenLocal={onOpenLocal}
+      />
+    );
+  }
 
   if (!isLoaded) {
     return (
@@ -79,14 +225,16 @@ function ClerkSession({ config, onOpenLocal, children }: ClerkGateProps) {
       <Lobby
         viewer={{ status: "anonymous" }}
         notice={health === "offline" ? "在线服务暂时不可达，单机模式仍可使用。" : null}
-        onAuthOpen={(mode) => {
-          if (mode === "register") void clerk.openSignUp();
-          else void clerk.openSignIn();
-        }}
+        onAuthOpen={(mode) => void openAuth(mode)}
         onContinueAsGuest={onOpenLocal}
       />
     );
   }
 
-  return <>{children({ apiClient, currentUserId: userId, health, onLogout: () => void clerk.signOut() })}</>;
+  return <>{children({
+    apiClient,
+    currentUserId: userId,
+    health,
+    onLogout: () => void clerk.signOut().catch(() => undefined),
+  })}</>;
 }

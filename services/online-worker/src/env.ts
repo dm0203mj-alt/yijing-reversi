@@ -1,6 +1,7 @@
 import type { D1DatabaseLike } from "./db/d1";
 
 export type AppEnvironment = "development" | "production" | "test";
+export type ClerkInstanceType = "development" | "production";
 
 export interface DurableObjectIdLike {
   toString(): string;
@@ -34,6 +35,7 @@ export interface Env {
   ALLOWED_ORIGIN: string;
   CLERK_ISSUER: string;
   CLERK_AUDIENCE: string;
+  CLERK_INSTANCE_TYPE: ClerkInstanceType;
   CLERK_PUBLISHABLE_KEY: string;
   CLERK_SECRET_KEY: string;
   CLERK_JWT_KEY: string;

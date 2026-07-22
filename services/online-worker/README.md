@@ -23,7 +23,9 @@ pnpm --filter @yijing-reversi/online-worker dev
 Cloudflare/Clerk 生产信息不写入仓库。GitHub `online-production` Environment 需要：
 
 - Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`TICKET_SIGNING_SECRET`、`CLERK_SECRET_KEY`、`CLERK_JWT_KEY`
-- Variables：`D1_DATABASE_ID`、`CLERK_ISSUER`、`CLERK_AUDIENCE`（固定为 `yijing-reversi-online`）、`VITE_CLERK_PUBLISHABLE_KEY`、`VITE_ONLINE_API_URL`
+- Variables：`D1_DATABASE_ID`、`CLERK_ISSUER`、`CLERK_AUDIENCE`（固定为 `yijing-reversi-online`）、`CLERK_INSTANCE_TYPE`、`VITE_CLERK_PUBLISHABLE_KEY`、`VITE_ONLINE_API_URL`
+
+`CLERK_INSTANCE_TYPE` 未设置时默认为 `production`，并严格要求 `pk_live_` / `sk_live_` 密钥。仅当 Clerk 生产实例因缺少自有 DNS 域名暂时不可用时，才可显式设置为 `development`；此时部署校验改为严格要求非占位的 `pk_test_` / `sk_test_` 密钥，不会自动降级。
 
 Clerk 实例需启用用户名/密码登录；邮箱可以不绑定，但前端会明确提示密码不可找回。请在 Clerk Dashboard 的 **Sessions → Customize session token** 中加入静态 claim：
 

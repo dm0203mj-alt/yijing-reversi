@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const EXPECTED_AUDIENCE = "yijing-reversi-online";
 const EXPECTED_ORIGIN = "https://dm0203mj-alt.github.io";
 const EXPECTED_WORKER_NAME = "yijing-reversi-online";
+const CLERK_INSTANCE_TYPES = new Set(["production", "development"]);
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const PLACEHOLDER_MARKERS = [
   "replace-me",
@@ -35,6 +36,10 @@ const REQUIRED_NAMES = [
 
 function value(environment, name) {
   return environment[name]?.trim() ?? "";
+}
+
+function clerkInstanceType(environment) {
+  return value(environment, "CLERK_INSTANCE_TYPE") || "production";
 }
 
 function containsPlaceholder(candidate) {
@@ -125,21 +130,32 @@ export function validateProductionEnvironment(environment = process.env) {
     errors.push(`CLERK_AUDIENCE must be exactly '${EXPECTED_AUDIENCE}'.`);
   }
 
+  const instanceType = clerkInstanceType(environment);
+  if (!CLERK_INSTANCE_TYPES.has(instanceType)) {
+    errors.push("CLERK_INSTANCE_TYPE must be exactly 'production' or 'development'.");
+  }
+  const clerkKeyEnvironment = instanceType === "development" ? "test" : "live";
+
   const publishableKey = value(environment, "CLERK_PUBLISHABLE_KEY");
   if (
     publishableKey &&
-    (!/^pk_live_[A-Za-z0-9_-]{16,}={0,2}$/u.test(publishableKey) ||
+    (!new RegExp(`^pk_${clerkKeyEnvironment}_[A-Za-z0-9_-]{16,}={0,2}$`, "u").test(publishableKey) ||
       containsPlaceholder(publishableKey))
   ) {
-    errors.push("CLERK_PUBLISHABLE_KEY must be a non-placeholder production publishable key.");
+    errors.push(
+      `CLERK_PUBLISHABLE_KEY must be a non-placeholder ${instanceType === "development" ? "development" : "production"} publishable key.`,
+    );
   }
 
   const clerkSecret = value(environment, "CLERK_SECRET_KEY");
   if (
     clerkSecret &&
-    (!/^sk_live_[A-Za-z0-9_-]{16,}$/u.test(clerkSecret) || containsPlaceholder(clerkSecret))
+    (!new RegExp(`^sk_${clerkKeyEnvironment}_[A-Za-z0-9_-]{16,}$`, "u").test(clerkSecret) ||
+      containsPlaceholder(clerkSecret))
   ) {
-    errors.push("CLERK_SECRET_KEY must be a non-placeholder production secret key.");
+    errors.push(
+      `CLERK_SECRET_KEY must be a non-placeholder ${instanceType === "development" ? "development" : "production"} secret key.`,
+    );
   }
 
   const jwtKey = value(environment, "CLERK_JWT_KEY");
@@ -229,6 +245,7 @@ export function configureProduction({
   const { production, database } = assertProductionBindings(config);
   production.vars.CLERK_ISSUER = value(environment, "CLERK_ISSUER");
   production.vars.CLERK_AUDIENCE = value(environment, "CLERK_AUDIENCE");
+  production.vars.CLERK_INSTANCE_TYPE = clerkInstanceType(environment);
   production.vars.CLERK_PUBLISHABLE_KEY = value(environment, "CLERK_PUBLISHABLE_KEY");
   database.database_id = value(environment, "D1_DATABASE_ID");
 

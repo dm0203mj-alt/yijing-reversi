@@ -12,6 +12,7 @@
     "ALLOWED_ORIGIN": "http://localhost:3000",
     "CLERK_ISSUER": "https://replace-me.clerk.accounts.dev",
     "CLERK_AUDIENCE": "yijing-reversi-online",
+    "CLERK_INSTANCE_TYPE": "development",
     "CLERK_PUBLISHABLE_KEY": "pk_test_replace_me"
   },
   "d1_databases": [
@@ -50,6 +51,7 @@
         "ALLOWED_ORIGIN": "https://dm0203mj-alt.github.io",
         "CLERK_ISSUER": "https://replace-me.clerk.accounts.dev",
         "CLERK_AUDIENCE": "yijing-reversi-online",
+        "CLERK_INSTANCE_TYPE": "production",
         "CLERK_PUBLISHABLE_KEY": "pk_live_replace_me"
       },
       "d1_databases": [
